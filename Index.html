@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wormsurve - DSA Queue Game</title>
+
+<style>
+*{
+    box-sizing:border-box;
+    margin:0;
+    padding:0;
+}
+
+body{
+    font-family:Arial,sans-serif;
+    background:white;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+}
+
+.container{
+    width:700px;
+    max-width:95%;
+}
+
+.screen{
+    background:#172342;
+    color:white;
+    border-radius:5px;
+    padding:30px 20px;
+    text-align:center;
+}
+
+/* HOME */
+
+#home{
+    width:400px;
+    max-width:100%;
+    margin:auto;
+}
+
+h1{
+    font-size:32px;
+    margin-bottom:15px;
+}
+
+#home p{
+    font-size:13px;
+    margin-bottom:25px;
+}
+
+/* BUTTON */
+
+button{
+    border:0;
+    background:#eeeeee;
+    color:#111;
+    padding:10px 18px;
+    margin:5px;
+    cursor:pointer;
+    font-size:13px;
+}
+
+button:hover{
+    background:#f0b429;
+}
+
+.hidden{
+    display:none;
+}
+
+/* STATUS */
+
+.status{
+    font-size:13px;
+    margin-bottom:18px;
+}
+
+/* GAME ARENA */
+
+.arena{
+    width:420px;
+    height:420px;
+    max-width:100%;
+    margin:auto;
+    border:3px solid #f0a800;
+    background:#080f2b;
+
+    display:grid;
+    grid-template-columns:repeat(20,1fr);
+    grid-template-rows:repeat(20,1fr);
+}
+
+/* GRID CELLS */
+
+.cell{
+    width:100%;
+    height:100%;
+}
+
+/* WORM */
+
+.worm{
+    background:#4bb88e;
+    border:1px solid #172342;
+}
+
+.head{
+    background:#f0a800;
+    border-radius:2px;
+}
+
+/* FOOD */
+
+.food{
+    background:#ff4f75;
+    border-radius:50%;
+    transform:scale(.65);
+}
+
+/* WALL */
+
+.wall{
+    background:#9da8b8;
+    border-radius:1px;
+}
+
+/* MESSAGE */
+
+#message{
+    font-size:12px;
+    min-height:25px;
+    margin-top:15px;
+}
+
+.queue-info{
+    font-size:11px;
+    line-height:18px;
+    margin:8px 0;
+    word-break:break-word;
+}
+
+.controls{
+    margin-top:10px;
+}
+
+.controls button{
+    min-width:55px;
+}
+
+.up{
+    display:block;
+    margin:auto;
+}
+
+/* RESULT */
+
+#result h2{
+    font-size:23px;
+    margin:18px 0;
+}
+
+#result p{
+    font-size:13px;
+    margin:8px;
+}
+
+/* MOBILE */
+
+@media(max-width:500px){
+
+    .screen{
+        padding:25px 10px;
+    }
+
+    .arena{
+        width:360px;
+        height:360px;
+    }
+
+    h1{
+        font-size:28px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<!-- =====================================
+     HOME SCREEN
+===================================== -->
+
+<div id="home" class="screen">
+
+    <h1>WORMSURVE</h1>
+
+    <p>
+        Eat balls, avoid walls, survive as long as you can.
+    </p>
+
+    <button onclick="startGame()">
+        Start Game
+    </button>
+
+</div>
+
+
+<!-- =====================================
+     GAME SCREEN
+===================================== -->
+
+<div id="game" class="screen hidden">
+
+    <h1>WORMSURVE</h1>
+
+    <div class="status">
+
+        Time:
+        <span id="timer">00:00</span>
+
+        &nbsp; | &nbsp;
+
+        Balls:
+        <span id="balls">0</span>
+
+        &nbsp; | &nbsp;
+
+        Length:
+        <span id="length">5</span>
+
+    </div>
+
+
+    <!-- 20 x 20 ARENA -->
+
+    <div id="arena" class="arena"></div>
+
+
+    <p id="message">
+        Use arrow keys or buttons to move.
+    </p>
+
+
+    <!-- QUEUE INFORMATION -->
+
+    <div class="queue-info">
+
+        Body queue (front → rear):
+        <span id="queue"></span>
+
+    </div>
+
+
+    <!-- CONTROLS -->
+
+    <div class="controls">
+
+        <button class="up" onclick="changeDirection('UP')">
+            Up
+        </button>
+
+        <br>
+
+        <button onclick="changeDirection('LEFT')">
+            Left
+        </button>
+
+        <button onclick="changeDirection('DOWN')">
+            Down
+        </button>
+
+        <button onclick="changeDirection('RIGHT')">
+            Right
+        </button>
+
+    </div>
+
+</div>
+
+
+<!-- =====================================
+     GAME OVER SCREEN
+===================================== -->
+
+<div id="result" class="screen hidden">
+
+    <h1>WORMSURVE</h1>
+
+    <h2>GAME OVER</h2>
+
+    <p>
+        Total survival time:
+        <span id="finalTime">00:00</span>
+    </p>
+
+    <p>
+        Balls eaten:
+        <span id="finalBalls">0</span>
+    </p>
+
+    <button onclick="startGame()">
+        Play Again
+    </button>
+
+</div>
+
+</div>
+
+
+<script>
+
+/* =========================================
+   WORMSURVE
+   QUEUE - FIFO
+   ========================================= */
+
+
+/* 20 x 20 ARENA */
+
+const SIZE = 20;
+
+
+/* QUEUE */
+
+let worm = [];
+
+
+/* FOOD */
+
+let food = null;
+
+
+/* WALLS */
+
+let walls = [];
+
+
+/* GAME STATE */
+
+let direction = "RIGHT";
+let nextDirection = "RIGHT";
+
+let ballsEaten = 0;
+
+let seconds = 0;
+
+let gameRunning = false;
+
+let gameTimer = null;
+let moveTimer = null;
+
+
+/* =========================================
+   START GAME
+========================================= */
+
+function startGame(){
+
+    /*
+       Initial worm queue.
+
+       Front = oldest segment
+       Rear  = head
+
+       This is the FIFO structure.
+    */
+
+    worm = [
+        {x:7,y:10},
+        {x:8,y:10},
+        {x:9,y:10},
+        {x:10,y:10},
+        {x:11,y:10}
+    ];
+
+
+    walls = [];
+
+    ballsEaten = 0;
+
+    seconds = 0;
+
+    direction = "RIGHT";
+    nextDirection = "RIGHT";
+
+    gameRunning = true;
+
+
+    document.getElementById("home")
+        .classList.add("hidden");
+
+    document.getElementById("result")
+        .classList.add("hidden");
+
+    document.getElementById("game")
+        .classList.remove("hidden");
+
+
+    createFood();
+
+    updateDisplay();
+
+
+    clearInterval(gameTimer);
+    clearInterval(moveTimer);
+
+
+    /* TIMER */
+
+    gameTimer = setInterval(function(){
+
+        if(gameRunning){
+
+            seconds++;
+
+            updateTimer();
+        }
+
+    },1000);
+
+
+    /* WORM MOVEMENT */
+
+    moveTimer = setInterval(function(){
+
+        if(gameRunning){
+
+            moveWorm();
+        }
+
+    },250);
+}
+
+
+/* =========================================
+   KEYBOARD CONTROLS
+========================================= */
+
+document.addEventListener("keydown",function(event){
+
+    if(!gameRunning)
+        return;
+
+
+    if(event.key === "ArrowUp" || event.key === "w"){
+        changeDirection("UP");
+    }
+
+    if(event.key === "ArrowDown" || event.key === "s"){
+        changeDirection("DOWN");
+    }
+
+    if(event.key === "ArrowLeft" || event.key === "a"){
+        changeDirection("LEFT");
+    }
+
+    if(event.key === "ArrowRight" || event.key === "d"){
+        changeDirection("RIGHT");
+    }
+
+});
+
+
+/* =========================================
+   CHANGE DIRECTION
+========================================= */
+
+function changeDirection(newDirection){
+
+    if(!gameRunning)
+        return;
+
+
+    /*
+       Prevent direct reverse movement.
+    */
+
+    if(direction === "UP" && newDirection === "DOWN")
+        return;
+
+    if(direction === "DOWN" && newDirection === "UP")
+        return;
+
+    if(direction === "LEFT" && newDirection === "RIGHT")
+        return;
+
+    if(direction === "RIGHT" && newDirection === "LEFT")
+        return;
+
+
+    nextDirection = newDirection;
+}
+
+
+/* =========================================
+   MOVE WORM
+========================================= */
+
+function moveWorm(){
+
+    direction = nextDirection;
+
+
+    /*
+       Current head
+       = rear of queue
+    */
+
+    let head = worm[worm.length - 1];
+
+
+    let newHead = {
+        x:head.x,
+        y:head.y
+    };
+
+
+    /* FIND NEW HEAD */
+
+    if(direction === "UP")
+        newHead.y--;
+
+    if(direction === "DOWN")
+        newHead.y++;
+
+    if(direction === "LEFT")
+        newHead.x--;
+
+    if(direction === "RIGHT")
+        newHead.x++;
+
+
+    /*
+       WALL / ARENA BOUNDARY
+    */
+
+    if(
+        newHead.x < 0 ||
+        newHead.x >= SIZE ||
+        newHead.y < 0 ||
+        newHead.y >= SIZE
+    ){
+
+        hitWall();
+
+        return;
+    }
+
+
+    /*
+       CHECK ARTIFICIAL WALL
+    */
+
+    if(isWall(newHead)){
+
+        hitWall();
+
+        return;
+    }
+
+
+    /*
+       ENQUEUE NEW HEAD
+
+       Queue operation:
+       enqueue(newHead)
+    */
+
+    worm.push(newHead);
+
+
+    /*
+       CHECK FOOD
+    */
+
+    if(
+        food &&
+        newHead.x === food.x &&
+        newHead.y === food.y
+    ){
+
+        /*
+           FOOD EATEN
+
+           Do NOT dequeue.
+
+           Therefore worm grows.
+        */
+
+        ballsEaten++;
+
+
+        /*
+           Add a new wall.
+        */
+
+        createWall();
+
+
+        /*
+           Create another food ball.
+        */
+
+        createFood();
+
+
+        message(
+            "Ball eaten! A new wall appeared."
+        );
+
+    }
+
+    else{
+
+        /*
+           NO FOOD
+
+           Dequeue oldest segment.
+
+           FIFO operation:
+           dequeue()
+        */
+
+        worm.shift();
+    }
+
+
+    updateDisplay();
+}
+
+
+/* =========================================
+   WALL HIT
+========================================= */
+
+function hitWall(){
+
+    message(
+        "Wall hit! Oldest worm segment removed (dequeue)."
+    );
+
+
+    /*
+       FIFO:
+       Remove oldest segment.
+    */
+
+    if(worm.length > 0){
+
+        worm.shift();
+    }
+
+
+    /*
+       If no segments remain,
+       game over.
+    */
+
+    if(worm.length === 0){
+
+        endGame();
+
+        return;
+    }
+
+
+    updateDisplay();
+}
+
+
+/* =========================================
+   CHECK WALL
+========================================= */
+
+function isWall(position){
+
+    return walls.some(function(w){
+
+        return (
+            w.x === position.x &&
+            w.y === position.y
+        );
+
+    });
+}
+
+
+/* =========================================
+   CREATE FOOD
+========================================= */
+
+function createFood(){
+
+    let position;
+
+
+    do{
+
+        position = {
+            x:Math.floor(Math.random() * SIZE),
+            y:Math.floor(Math.random() * SIZE)
+        };
+
+    }while(
+        isOccupied(position)
+    );
+
+
+    food = position;
+}
+
+
+/* =========================================
+   CREATE WALL
+========================================= */
+
+function createWall(){
+
+    let position;
+
+    let attempts = 0;
+
+
+    do{
+
+        position = {
+            x:Math.floor(Math.random() * SIZE),
+            y:Math.floor(Math.random() * SIZE)
+        };
+
+        attempts++;
+
+        if(attempts > 100)
+            return;
+
+    }while(
+        isOccupied(position)
+    );
+
+
+    walls.push(position);
+}
+
+
+/* =========================================
+   CHECK OCCUPIED CELL
+========================================= */
+
+function isOccupied(position){
+
+    /*
+       Check worm
+    */
+
+    let wormOccupied =
+        worm.some(function(segment){
+
+            return (
+                segment.x === position.x &&
+                segment.y === position.y
+            );
+
+        });
+
+
+    if(wormOccupied)
+        return true;
+
+
+    /*
+       Check walls
+    */
+
+    if(isWall(position))
+        return true;
+
+
+    /*
+       Check food
+    */
+
+    if(
+        food &&
+        food.x === position.x &&
+        food.y === position.y
+    )
+        return true;
+
+
+    return false;
+}
+
+
+/* =========================================
+   UPDATE DISPLAY
+========================================= */
+
+function updateDisplay(){
+
+    drawArena();
+
+
+    document.getElementById("balls")
+        .textContent = ballsEaten;
+
+
+    document.getElementById("length")
+        .textContent = worm.length;
+
+
+    /*
+       Show queue from front to rear.
+    */
+
+    document.getElementById("queue")
+        .textContent =
+        worm.map(function(segment){
+
+            return "(" +
+                segment.x +
+                "," +
+                segment.y +
+                ")";
+
+        }).join(" → ");
+
+
+    updateTimer();
+}
+
+
+/* =========================================
+   DRAW ARENA
+========================================= */
+
+function drawArena(){
+
+    const arena =
+        document.getElementById("arena");
+
+
+    arena.innerHTML = "";
+
+
+    /*
+       Create 400 cells.
+    */
+
+    for(let y = 0; y < SIZE; y++){
+
+        for(let x = 0; x < SIZE; x++){
+
+            let cell =
+                document.createElement("div");
+
+            cell.className = "cell";
+
+
+            /*
+               WALL
+            */
+
+            if(isWall({x:x,y:y})){
+
+                cell.classList.add("wall");
+            }
+
+
+            /*
+               WORM
+            */
+
+            let wormIndex =
+                worm.findIndex(function(segment){
+
+                    return (
+                        segment.x === x &&
+                        segment.y === y
+                    );
+
+                });
+
+
+            if(wormIndex !== -1){
+
+                cell.classList.add("worm");
+
+
+                /*
+                   Rear of queue = head.
+                */
+
+                if(
+                    wormIndex === worm.length - 1
+                ){
+
+                    cell.classList.add("head");
+                }
+            }
+
+
+            /*
+               FOOD
+            */
+
+            if(
+                food &&
+                food.x === x &&
+                food.y === y
+            ){
+
+                cell.classList.add("food");
+            }
+
+
+            arena.appendChild(cell);
+        }
+    }
+}
+
+
+/* =========================================
+   TIMER
+========================================= */
+
+function updateTimer(){
+
+    let minutes =
+        Math.floor(seconds / 60);
+
+    let secs =
+        seconds % 60;
+
+
+    document.getElementById("timer")
+        .textContent =
+        String(minutes).padStart(2,"0")
+        + ":" +
+        String(secs).padStart(2,"0");
+}
+
+
+/* =========================================
+   MESSAGE
+========================================= */
+
+function message(text){
+
+    document.getElementById("message")
+        .textContent = text;
+}
+
+
+/* =========================================
+   END GAME
+========================================= */
+
+function endGame(){
+
+    gameRunning = false;
+
+
+    clearInterval(gameTimer);
+    clearInterval(moveTimer);
+
+
+    document.getElementById("game")
+        .classList.add("hidden");
+
+
+    document.getElementById("result")
+        .classList.remove("hidden");
+
+
+    document.getElementById("finalTime")
+        .textContent =
+        formatTime();
+
+
+    document.getElementById("finalBalls")
+        .textContent =
+        ballsEaten;
+}
+
+
+/* =========================================
+   FORMAT TIME
+========================================= */
+
+function formatTime(){
+
+    let minutes =
+        Math.floor(seconds / 60);
+
+    let secs =
+        seconds % 60;
+
+
+    return (
+        String(minutes).padStart(2,"0")
+        + ":" +
+        String(secs).padStart(2,"0")
+    );
+}
+
+</script>
+
+</body>
+  </html>
